@@ -3,7 +3,10 @@ using ListovkiQuiz.Models;
 
 namespace ListovkiQuiz.Services;
 
-/// <summary>Reads Data/questions.json once, and builds exams from it.</summary>
+/// <summary>
+/// IN PLAIN WORDS: reads the questions from the file Data/questions.json when the program starts,
+/// and puts together exams and short tests from them. Questions that contain a video are never used.
+/// </summary>
 public class QuestionRepository
 {
     // All questions that can be used (questions with a video are left out)

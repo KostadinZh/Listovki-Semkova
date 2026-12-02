@@ -4,18 +4,22 @@ using ListovkiQuiz.Models;
 namespace ListovkiQuiz.Services;
 
 /// <summary>
-/// Keeps the users and their exam attempts. Everything is saved in two JSON files
-/// inside the App_Data folder, so it is still there after the app restarts.
+/// IN PLAIN WORDS: keeps the registered people and the results of their tests.
+/// Everything is saved in two text files inside the App_Data folder:
+///   users.json    - the registered people
+///   attempts.json - the results of all finished tests
+/// Every action works the same way: open the file, read it, change it if needed, save it again.
 /// </summary>
 public class UserStore
 {
-    // Only one request may change the data at a time
+    // Makes sure only one request at a time works with the files
     private readonly object _lock = new object();
 
     private readonly string _usersFile;
     private readonly string _attemptsFile;
-    private readonly List<AppUser> _users;
-    private readonly List<Attempt> _attempts;
+
+    // Makes the saved files easy to read for a human (every value on its own line)
+    private static readonly JsonSerializerOptions PrettyJson = new JsonSerializerOptions { WriteIndented = true };
 
     public UserStore(IWebHostEnvironment env)
     {
@@ -24,41 +28,43 @@ public class UserStore
 
         _usersFile = Path.Combine(folder, "users.json");
         _attemptsFile = Path.Combine(folder, "attempts.json");
-
-        _users = Load<AppUser>(_usersFile);
-        _attempts = Load<Attempt>(_attemptsFile);
     }
 
-    /// <summary>Creates an account. Returns null if the username is already taken.</summary>
+    /// <summary>Registers a new person. Returns null if the username is already taken.</summary>
     public AppUser? CreateUser(string username, string password)
     {
-        string hash = Passwords.Hash(password);   // slow on purpose, so done before taking the lock
+        // Scrambling the password takes a moment on purpose, so it is done before waiting for the lock
+        string hash = Passwords.Hash(password);
 
         lock (_lock)
         {
-            if (_users.Any(u => SameName(u.Username, username)))
+            List<AppUser> users = LoadUsers();
+
+            // Is there already a person with this name? ("Ivan" and "ivan" count as the same name)
+            if (users.Any(u => SameName(u.Username, username)))
                 return null;
 
             var user = new AppUser
             {
-                Id = _users.Count == 0 ? 1 : _users.Max(u => u.Id) + 1,
+                Id = users.Count == 0 ? 1 : users.Max(u => u.Id) + 1,
                 Username = username,
-                PasswordHash = hash,
+                PasswordHash = hash,                 // the password itself is never saved
                 CreatedAt = DateTime.UtcNow
             };
-            _users.Add(user);
-            Save(_usersFile, _users);
+
+            users.Add(user);
+            SaveUsers(users);
             return user;
         }
     }
 
-    /// <summary>Returns the user if the username and password are right, otherwise null.</summary>
+    /// <summary>Returns the person if the username and password are right, otherwise null.</summary>
     public AppUser? CheckLogin(string username, string password)
     {
         AppUser? user;
         lock (_lock)
         {
-            user = _users.FirstOrDefault(u => SameName(u.Username, username));
+            user = LoadUsers().FirstOrDefault(u => SameName(u.Username, username));
         }
 
         if (user == null)
@@ -67,54 +73,68 @@ public class UserStore
         return Passwords.Verify(password, user.PasswordHash) ? user : null;
     }
 
-    /// <summary>Saves a finished exam. The same exam (same ExamCode) is never saved twice.</summary>
+    /// <summary>Saves the result of a finished test. The same test (same ExamCode) is never saved twice.</summary>
     public void AddAttempt(Attempt attempt)
     {
         lock (_lock)
         {
-            if (attempt.ExamCode != "" && _attempts.Any(a => a.ExamCode == attempt.ExamCode))
+            List<Attempt> attempts = LoadAttempts();
+
+            // Already saved? (for example the page was refreshed after finishing)
+            if (attempt.ExamCode != "" && attempts.Any(a => a.ExamCode == attempt.ExamCode))
                 return;
 
-            attempt.Id = _attempts.Count == 0 ? 1 : _attempts.Max(a => a.Id) + 1;
-            _attempts.Add(attempt);
-            Save(_attemptsFile, _attempts);
+            attempt.Id = attempts.Count == 0 ? 1 : attempts.Max(a => a.Id) + 1;
+            attempts.Add(attempt);
+            SaveAttempts(attempts);
         }
     }
 
-    /// <summary>All attempts of one user, newest first.</summary>
+    /// <summary>All results of one person, newest first.</summary>
     public List<Attempt> GetAttempts(int userId)
     {
         lock (_lock)
         {
-            return _attempts
+            return LoadAttempts()
                 .Where(a => a.UserId == userId)
                 .OrderByDescending(a => a.TakenAt)
                 .ToList();
         }
     }
 
-    // Usernames are compared ignoring upper/lower case ("Ivan" and "ivan" are the same person)
-    private static bool SameName(string a, string b)
+    // ----- Reading and writing the two files -----
+
+    private List<AppUser> LoadUsers()
     {
-        return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        if (!File.Exists(_usersFile))
+            return new List<AppUser>();
+
+        string json = File.ReadAllText(_usersFile);
+        return JsonSerializer.Deserialize<List<AppUser>>(json) ?? new List<AppUser>();
     }
 
-    private static List<T> Load<T>(string path)
+    private void SaveUsers(List<AppUser> users)
     {
-        if (!File.Exists(path))
-            return new List<T>();
-
-        string json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<List<T>>(json) ?? new List<T>();
+        File.WriteAllText(_usersFile, JsonSerializer.Serialize(users, PrettyJson));
     }
 
-    private static void Save<T>(string path, List<T> items)
+    private List<Attempt> LoadAttempts()
     {
-        string json = JsonSerializer.Serialize(items, new JsonSerializerOptions { WriteIndented = true });
+        if (!File.Exists(_attemptsFile))
+            return new List<Attempt>();
 
-        // Write to a temporary file first, then swap it in, so a crash can never leave a half-written file
-        string temp = path + ".tmp";
-        File.WriteAllText(temp, json);
-        File.Move(temp, path, overwrite: true);
+        string json = File.ReadAllText(_attemptsFile);
+        return JsonSerializer.Deserialize<List<Attempt>>(json) ?? new List<Attempt>();
+    }
+
+    private void SaveAttempts(List<Attempt> attempts)
+    {
+        File.WriteAllText(_attemptsFile, JsonSerializer.Serialize(attempts, PrettyJson));
+    }
+
+    // "ivan", "Ivan" and "IVAN" are the same name. This also works for Bulgarian letters.
+    private static bool SameName(string first, string second)
+    {
+        return string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
     }
 }

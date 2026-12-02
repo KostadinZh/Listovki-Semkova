@@ -1,5 +1,6 @@
 @page
 @model QuizModel
+@* IN PLAIN WORDS: The test page. Before the test is finished it shows the questions with tick boxes. After "Finish" it shows the same questions again, now coloured: green = correct answer, red = wrong tick. *@
 @{ ViewData["Title"] = Model.Submitted ? "Results" : (Model.IsShortTest ? "Short test" : "Exam"); }
 
 <h1>@(Model.IsShortTest ? "Short test" : "Full exam")</h1>

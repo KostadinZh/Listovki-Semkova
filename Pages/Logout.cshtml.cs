@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace ListovkiQuiz.Pages;
 
+/// <summary>
+/// IN PLAIN WORDS: the code behind the "Log out" button. It removes the login cookie.
+/// </summary>
 public class LogoutModel : PageModel
 {
     // Typing /Logout in the address bar does nothing - logging out needs the button (a POST)

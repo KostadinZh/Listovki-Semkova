@@ -3,8 +3,9 @@ using System.Security.Cryptography;
 namespace ListovkiQuiz.Services;
 
 /// <summary>
-/// Turns a password into a "hash" that cannot be turned back into the password.
-/// We store the hash. To check a login, we hash what the person typed and compare.
+/// IN PLAIN WORDS: a password is never saved as it was typed. It is scrambled into a long text that cannot be
+/// turned back into the password. To check a login, the typed password is scrambled the same way and compared.
+/// Technical name of the scrambling: "hash" (here PBKDF2 with a random "salt").
 /// </summary>
 public static class Passwords
 {

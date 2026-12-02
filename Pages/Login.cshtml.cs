@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace ListovkiQuiz.Pages;
 
+/// <summary>
+/// IN PLAIN WORDS: the code behind the login page. It checks the username and password and, if they are right, logs the person in.
+/// </summary>
 public class LoginModel : PageModel
 {
     private readonly UserStore _store;

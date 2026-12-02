@@ -4,6 +4,10 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace ListovkiQuiz.Pages;
 
+/// <summary>
+/// IN PLAIN WORDS: the code behind the registration page. It checks what the person typed
+/// (rules for the name and the password), creates the account and logs the person in.
+/// </summary>
 public class RegisterModel : PageModel
 {
     private readonly UserStore _store;
@@ -18,6 +22,7 @@ public class RegisterModel : PageModel
     [BindProperty] public string? Password { get; set; }
     [BindProperty] public string? ConfirmPassword { get; set; }
 
+    // A message shown above the form when something is wrong
     public string? Error { get; set; }
 
     public IActionResult OnGet()
@@ -33,33 +38,15 @@ public class RegisterModel : PageModel
         string username = (Username ?? "").Trim();
         string password = Password ?? "";
 
-        if (username.Length < 3 || username.Length > 20)
+        // 1. Are the name and the password acceptable?
+        string? problem = FindProblem(username, password);
+        if (problem != null)
         {
-            Error = "The username must be 3 to 20 characters long.";
+            Error = problem;
             return Page();
         }
 
-        foreach (char c in username)
-        {
-            if (!char.IsLetterOrDigit(c) && c != '_')
-            {
-                Error = "The username can only contain letters, digits and _";
-                return Page();
-            }
-        }
-
-        if (password.Length < 6 || password.Length > 100)
-        {
-            Error = "The password must be 6 to 100 characters long.";
-            return Page();
-        }
-
-        if (password != ConfirmPassword)
-        {
-            Error = "The two passwords are not the same.";
-            return Page();
-        }
-
+        // 2. Create the account (this fails if the name is already taken)
         var user = _store.CreateUser(username, password);
         if (user == null)
         {
@@ -67,8 +54,29 @@ public class RegisterModel : PageModel
             return Page();
         }
 
-        // The account is created - log the person in straight away
+        // 3. The account is created - log the person in straight away
         await AuthHelper.SignInAsync(HttpContext, user, true);
         return RedirectToPage("/Index");
+    }
+
+    // Returns a message if something is wrong with the name or the password, or null if all is fine
+    private string? FindProblem(string username, string password)
+    {
+        if (username.Length < 3 || username.Length > 20)
+            return "The username must be 3 to 20 characters long.";
+
+        foreach (char c in username)
+        {
+            if (!char.IsLetterOrDigit(c) && c != '_')
+                return "The username can only contain letters, digits and _";
+        }
+
+        if (password.Length < 6 || password.Length > 100)
+            return "The password must be 6 to 100 characters long.";
+
+        if (password != ConfirmPassword)
+            return "The two passwords are not the same.";
+
+        return null;
     }
 }

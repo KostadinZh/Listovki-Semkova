@@ -6,6 +6,9 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace ListovkiQuiz.Pages;
 
+/// <summary>
+/// IN PLAIN WORDS: the code behind the "My attempts" page. It reads the results of the logged-in person and works out the statistics (best score, average, passed).
+/// </summary>
 [Authorize]   // only for logged-in people
 public class HistoryModel : PageModel
 {

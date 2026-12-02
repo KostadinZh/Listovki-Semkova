@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace ListovkiQuiz.Services;
 
+/// <summary>IN PLAIN WORDS: logging in means giving the browser a small "login cookie". This class creates it.</summary>
 public static class AuthHelper
 {
     /// <summary>

@@ -1,48 +1,55 @@
-# Listovki Quiz (ASP.NET Core, Razor Pages)
+# Listovki Quiz
 
-A practice driving-theory exam built from `Data/questions.json`.
+A practice website for the driving theory exam (category B). A visitor registers, logs in, takes the full exam
+(45 questions, 97 points, 87 points to pass) or a short test (5 or 10 questions), and can always see all past results.
 
-## Run
+## How to run it
+You need the free [.NET SDK](https://dotnet.microsoft.com/download) (version 10).
+
     dotnet run
-Then open http://localhost:5000
 
-## The rules
-- 45 questions, 97 points in total, 87 points to pass (`Models/ExamRules.cs`)
-- Questions come from all sections - the user cannot choose the number or the topics
-- Questions with a video are never used
-- A question gives its points only if exactly the correct answers are ticked
+Then open http://localhost:5000 in the browser. To run the unit tests: `cd ListovkiQuiz.Tests` and `dotnet test`.
 
-## Short tests
-- `/Quiz?size=5` and `/Quiz?size=10` give 5 or 10 random questions from all topics (sizes are in `ExamRules.ShortTestSizes`)
-- No pass mark; they are saved in a separate "Short tests" table in My attempts and do not change the exam statistics
+## How it works, in plain words
+1. **The questions** are in the text file `Data/questions.json`. The program reads them when it starts.
+2. **A person registers.** Only a scrambled version of the password (a "hash") is saved, never the password itself.
+3. **The person starts a test.** The program picks random questions. The full exam follows a fixed recipe
+   (`Models/ExamRules.cs`), so it is always 45 questions worth exactly 97 points. Questions with a video are never used.
+4. **The person presses "Finish".** The program checks every question. A question gives its points only if the
+   person ticked exactly the correct answers - no more, no fewer.
+5. **The result is saved**, so it appears under "My attempts" next time. Short tests are listed separately
+   and do not change the exam statistics.
 
-## Accounts
-- People register with a username and password, then log in (`/Register`, `/Login`)
-- The exam needs a login. Every finished exam is saved and listed on `/History` ("My attempts")
-- Passwords are never stored - only a salted PBKDF2 hash (`Services/Passwords.cs`)
-- Users and attempts are saved in `App_Data/users.json` and `App_Data/attempts.json`.
-  Keep `App_Data/` out of git (add the line `App_Data/` to `.gitignore`).
+## Where the data is saved
+There is no database to install. Everything is saved in simple text files:
+
+| File | What is in it | Goes to GitHub? |
+|------|---------------|-----------------|
+| `Data/questions.json` | The 1,440 exam questions | Yes |
+| `App_Data/users.json` | The registered people (name + scrambled password) | **No** |
+| `App_Data/attempts.json` | The result of every finished test | **No** |
+
+The two files in `App_Data/` are created automatically the first time somebody registers. The folder is listed in
+`.gitignore`, so the accounts never leave the computer. If somebody deletes the folder, the website still works,
+but the accounts and results are gone.
 
 ## What each file does
 | File | Job |
 |------|-----|
 | `Program.cs` | Starts the website |
 | `Data/questions.json` | The questions |
-| `Models/Question.cs` | One question + small helpers (grading, picture paths) |
-| `Models/ExamRules.cs` | 45 / 97 / 87 and the recipe: how many questions from each section |
-| `Services/QuestionRepository.cs` | Reads the JSON, builds an exam, checks the recipe at startup |
-| `Pages/Index.cshtml` | Home page |
-| `Pages/Quiz.cshtml` | The exam page (questions, then the result) |
-| `Pages/Quiz.cshtml.cs` | Builds the exam and grades the answers |
-| `Models/AppUser.cs`, `Models/Attempt.cs` | A user, and the result of one exam |
-| `Services/Passwords.cs` | Hashes and checks passwords |
-| `Services/UserStore.cs` | Saves/loads users and attempts (JSON files) |
+| `Models/Question.cs` | One question and its answers, plus the answer-checking rule |
+| `Models/AppUser.cs`, `Models/Attempt.cs` | One registered person; the result of one test |
+| `Models/ExamRules.cs` | The numbers 45 / 97 / 87 and the recipe of the exam |
+| `Services/QuestionRepository.cs` | Reads the questions, builds exams and short tests |
+| `Services/UserStore.cs` | Registers people, checks logins, saves and lists results |
+| `Services/Passwords.cs` | Scrambles passwords and checks them |
 | `Services/AuthHelper.cs` | Gives the browser the login cookie |
-| `Pages/Register`, `Login`, `Logout` | Account pages |
-| `Pages/History.cshtml` | The list of past attempts and statistics |
-| `Pages/Shared/_Layout.cshtml` | Header and footer around every page |
+| `Pages/Index`, `Quiz`, `History`, `Login`, `Register`, `Logout` | The pages (each has a `.cshtml` for how it looks and a `.cshtml.cs` for what it does) |
+| `Pages/Shared/_Layout.cshtml` | The header and footer shown on every page |
 | `wwwroot/css/site.css` | All colours and styling |
+| `ListovkiQuiz.Tests/` | The unit tests |
 
 ## Pictures
-Put the question pictures in `wwwroot/assets/` (for example `wwwroot/assets/30115.png`).
-`tools/download-assets.ps1` can download them.
+The question pictures are in `wwwroot/assets/` (for example `wwwroot/assets/30115.png`).
+`tools/download-assets.ps1` can download them again.
